@@ -63,9 +63,9 @@ class ClaudeAdapter(AgentAdapter):
         if node.model_settings.max_turns:
             command.extend(["--max-turns", str(node.model_settings.max_turns)])
         effort = node.model_settings.reasoning_effort
-        if minimax_preset and selected_model == "MiniMax-M3.1-Flash":
+        if minimax_preset and selected_model in {"MiniMax-M3.1-Flash", "MiniMax-M4"}:
             if effort not in {None, "low", "medium", "high", "xhigh", "max"}:
-                raise ValueError("MiniMax-M3.1-Flash requires effort low, medium, high, xhigh, or max")
+                raise ValueError(f"{selected_model} requires effort low, medium, high, xhigh, or max")
             effort = effort or "max"
         if effort:
             command.extend(["--effort", effort])

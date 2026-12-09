@@ -574,6 +574,19 @@ def test_pi_adapter_resolves_minimax_provider_alias_to_openai_endpoint(tmp_path,
             "maxTokens": 524_288,
         },
         {
+            "id": "MiniMax-M4",
+            "name": "MiniMax M4",
+            "reasoning": True,
+            "thinkingLevelMap": {
+                "off": None, "minimal": None, "low": "low", "medium": "medium",
+                "high": "high", "xhigh": "xhigh", "max": "max",
+            },
+            "input": ["text", "image"],
+            "cost": {"input": 0.8, "output": 3.1, "cacheRead": 0.05, "cacheWrite": 0.0},
+            "contextWindow": 1_000_000,
+            "maxTokens": 262_144,
+        },
+        {
             "id": "MiniMax-M3",
             "name": "MiniMax M3",
             "reasoning": True,
@@ -621,13 +634,13 @@ def test_minimax_default_and_explicit_models(tmp_path, provider, agent, adapter,
     if agent == "pi":
         catalog = json.loads(prepared.runtime_files["pi-home/agent/models.json"])["providers"]["minimax"]["models"]
         ids = [entry["id"] for entry in catalog]
-        assert ids[:2] == ["MiniMax-M3.1-Flash", "MiniMax-M3"]
-        assert ids[2:] == ([model] if model in {"MiniMax-M2.7", "custom-model"} else [])
+        assert ids[:3] == ["MiniMax-M3.1-Flash", "MiniMax-M4", "MiniMax-M3"]
+        assert ids[3:] == ([model] if model in {"MiniMax-M2.7", "custom-model"} else [])
         if model == "MiniMax-M2.7":
-            assert catalog[2]["contextWindow"] == 204_800
-            assert catalog[2]["reasoning"] is True
-            assert catalog[2]["input"] == ["text"]
-            assert catalog[2]["cost"] == {"input": 0.3, "output": 1.2, "cacheRead": 0.06, "cacheWrite": 0.375}
+            assert catalog[3]["contextWindow"] == 204_800
+            assert catalog[3]["reasoning"] is True
+            assert catalog[3]["input"] == ["text"]
+            assert catalog[3]["cost"] == {"input": 0.3, "output": 1.2, "cacheRead": 0.06, "cacheWrite": 0.375}
 
 
 @pytest.mark.parametrize("agent,adapter", [("pi", PiAdapter), ("claude", ClaudeAdapter)])
@@ -651,17 +664,19 @@ def test_minimax_custom_provider_keeps_model_and_endpoint(tmp_path, agent, adapt
 
 @pytest.mark.parametrize("agent,adapter,flag", [("pi", PiAdapter, "--thinking"), ("claude", ClaudeAdapter, "--effort")])
 @pytest.mark.parametrize("effort", [None, "low", "medium", "high", "xhigh", "max"])
-def test_minimax_flash_effort(tmp_path, agent, adapter, flag, effort):
-    node = NodeSpec(id="scan", agent=agent, provider="minimax", prompt="Scan", model_settings={"reasoning_effort": effort})
+@pytest.mark.parametrize("model", [None, "MiniMax-M4"])
+def test_minimax_flash_effort(tmp_path, agent, adapter, flag, effort, model):
+    node = NodeSpec(id="scan", agent=agent, provider="minimax", model=model, prompt="Scan", model_settings={"reasoning_effort": effort})
     prepared = adapter().prepare(node, "Scan", _paths(tmp_path))
     assert prepared.command[prepared.command.index(flag) + 1] == (effort or "max")
 
 
 @pytest.mark.parametrize("agent,adapter", [("pi", PiAdapter), ("claude", ClaudeAdapter)])
 @pytest.mark.parametrize("effort", ["off", "none", "minimal"])
-def test_minimax_flash_rejects_invalid_effort(tmp_path, agent, adapter, effort):
-    node = NodeSpec(id="scan", agent=agent, provider="minimax", prompt="Scan", model_settings={"reasoning_effort": effort})
-    with pytest.raises(ValueError, match="MiniMax-M3.1-Flash requires effort"):
+@pytest.mark.parametrize("model", ["MiniMax-M3.1-Flash", "MiniMax-M4"])
+def test_minimax_flash_rejects_invalid_effort(tmp_path, agent, adapter, effort, model):
+    node = NodeSpec(id="scan", agent=agent, provider="minimax", model=model, prompt="Scan", model_settings={"reasoning_effort": effort})
+    with pytest.raises(ValueError, match=f"{model} requires effort"):
         adapter().prepare(node, "Scan", _paths(tmp_path))
 
 

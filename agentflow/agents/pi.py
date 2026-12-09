@@ -29,6 +29,20 @@ _MINIMAX_MODELS = [
         "maxTokens": 524_288,
     },
     {
+        "id": "MiniMax-M4",
+        "name": "MiniMax M4",
+        "reasoning": True,
+        "thinkingLevelMap": {
+            "off": None, "minimal": None, "low": "low", "medium": "medium",
+            "high": "high", "xhigh": "xhigh", "max": "max",
+        },
+        "input": ["text", "image"],
+        # Zero is a schema placeholder: no cache-write rate is published.
+        "cost": {"input": 0.8, "output": 3.1, "cacheRead": 0.05, "cacheWrite": 0.0},
+        "contextWindow": 1_000_000,
+        "maxTokens": 262_144,
+    },
+    {
         "id": "MiniMax-M3",
         "name": "MiniMax M3",
         "reasoning": True,
@@ -102,10 +116,11 @@ class PiAdapter(AgentAdapter):
         if selected_model:
             command.extend(["--model", selected_model])
         effort = node.model_settings.reasoning_effort
-        if minimax_preset and self._extract_model_id(selected_model, "minimax") == "MiniMax-M3.1-Flash":
+        model_id = self._extract_model_id(selected_model, "minimax") if minimax_preset else None
+        if model_id in {"MiniMax-M3.1-Flash", "MiniMax-M4"}:
             suffix_effort = selected_model.partition(":")[2] or None
             if (effort or suffix_effort) not in {None, "low", "medium", "high", "xhigh", "max"}:
-                raise ValueError("MiniMax-M3.1-Flash requires effort low, medium, high, xhigh, or max")
+                raise ValueError(f"{model_id} requires effort low, medium, high, xhigh, or max")
             # Pi otherwise defaults to medium and clamps xhigh/max without the model map.
             effort = effort or (None if suffix_effort else "max")
         if effort:
